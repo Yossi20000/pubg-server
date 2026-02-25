@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>OBS Overlay 1 — Status</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:transparent;font-family:'Rajdhani',sans-serif;padding:16px;}
+.grid{display:flex;flex-direction:column;gap:8px;max-width:320px;}
+.team-row{background:rgba(10,11,15,0.82);border:1px solid rgba(245,183,0,0.25);border-radius:10px;padding:9px 13px;display:flex;align-items:center;gap:10px;backdrop-filter:blur(12px);transition:.3s;}
+.team-row.elim{opacity:.35;filter:grayscale(1);}
+.team-logo{width:28px;height:28px;border-radius:5px;object-fit:cover;flex-shrink:0;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;font-size:14px;overflow:hidden;}
+.team-logo img{width:100%;height:100%;object-fit:cover;}
+.team-name{font-weight:700;font-size:13px;color:#e8eaf0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.players{display:flex;gap:3px;margin:0 4px;}
+.pd{width:10px;height:10px;border-radius:50%;}
+.pd.alive{background:#00ff88;box-shadow:0 0 5px rgba(0,255,136,.5);}
+.pd.knocked{background:#ff6b35;animation:blink 1s infinite;}
+.pd.dead{background:rgba(255,59,92,.3);border:1px solid rgba(255,59,92,.3);}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+.kills{font-family:'Orbitron',monospace;font-size:11px;color:#ff6b35;min-width:20px;text-align:center;}
+.pts{font-family:'Orbitron',monospace;font-size:13px;font-weight:700;color:#f5b700;min-width:28px;text-align:right;}
+</style>
+</head>
+<body>
+<div class="grid" id="grid"></div>
+<script>
+let gameState=null;
+function render(){
+  if(!gameState){document.getElementById('grid').innerHTML='';return;}
+  const teams=[...gameState.houses.flatMap(h=>h.teams)].sort((a,b)=>{if(a.eliminated&&!b.eliminated)return 1;if(!a.eliminated&&b.eliminated)return-1;return b.totalPoints-a.totalPoints;}).slice(0,12);
+  document.getElementById('grid').innerHTML=teams.map(t=>{
+    const logo=t.logo?`<div class="team-logo"><img src="${t.logo}"></div>`:`<div class="team-logo">🛡️</div>`;
+    const dots=t.players.map(p=>`<span class="pd ${p.status}"></span>`).join('');
+    return`<div class="team-row${t.eliminated?' elim':''}">${logo}<span class="team-name">${t.name}</span><div class="players">${dots}</div><span class="kills">🔫${t.kills}</span><span class="pts">${t.totalPoints}</span></div>`;
+  }).join('');
+}
+function connect(){
+  const proto=location.protocol==='https:'?'wss':'ws';
+  const ws=new WebSocket(`${proto}://${location.host}`);
+  ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.state){gameState=d.state;render();}if(d.type==='init'&&d.state){gameState=d.state;render();}};
+  ws.onclose=()=>setTimeout(connect,2000);ws.onerror=()=>ws.close();
+}
+fetch('/api/state').then(r=>r.json()).then(d=>{if(d.state)gameState=d.state;render();}).catch(()=>{});
+connect();
+</script>
+</body>
+</html>
